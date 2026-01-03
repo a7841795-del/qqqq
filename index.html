@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 手搖戰報</title>
+    <style>
+        :root { --main-blue: #3b82f6; --accent-yellow: #fbbf24; --ice-blue: #60a5fa; --sugar-pink: #f472b6; }
+        body { font-family: -apple-system, sans-serif; background: #f1f5f9; margin: 0; padding: 15px; color: #1e293b; }
+        .header { text-align: center; margin: 10px 0 20px; }
+        
+        /* 五個統計方塊 */
+        .stats-container { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; max-width: 800px; margin: 0 auto 20px; }
+        .stats-container div:nth-child(5) { grid-column: span 2; } /* 平均單價拉長 */
+        
+        .stat-card { background: white; padding: 12px; border-radius: 12px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border-top: 4px solid var(--main-blue); }
+        .stat-card.yellow { border-top-color: var(--accent-yellow); }
+        .stat-label { font-size: 11px; color: #64748b; margin-bottom: 4px; display: block; }
+        .stat-value { font-size: 15px; font-weight: bold; color: var(--main-blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* 日曆區域 */
+        .calendar-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; }
+        .month { background: white; border-radius: 15px; width: 280px; padding: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .m-name { text-align: center; font-weight: bold; margin-bottom: 10px; }
+        .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+        .day { aspect-ratio: 1/1; display: flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; border: 1px solid #f8fafc; font-size: 13px; }
+        .day.has-data { background: #dbeafe; color: #2563eb; font-weight: bold; border: 1px solid var(--main-blue); }
+        .w-day { text-align: center; font-size: 10px; color: #94a3b8; padding-bottom: 5px; }
+
+        /* 彈窗 */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: center; backdrop-filter: blur(3px); }
+        .modal-box { background: white; padding: 20px; border-radius: 20px; width: 90%; max-width: 380px; max-height: 85vh; overflow-y: auto; }
+        .drink-item { background: #f8fafc; padding: 15px; border-radius: 15px; margin-bottom: 12px; border: 1px solid #e2e8f0; }
+        .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: bold; color: var(--main-blue); }
+        input { width: 100%; padding: 10px; margin: 4px 0; border: 1px solid #e2e8f0; border-radius: 10px; box-sizing: border-box; }
+
+        /* 方塊按鈕樣式 */
+        .box-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+        .box-opt { position: relative; }
+        .box-opt input { position: absolute; opacity: 0; }
+        .box-opt span { display: flex; align-items: center; justify-content: center; height: 34px; background: white; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 11px; cursor: pointer; }
+        .ice-grp input:checked + span { background: var(--ice-blue); color: white; border-color: var(--ice-blue); }
+        .sugar-grp input:checked + span { background: var(--sugar-pink); color: white; border-color: var(--sugar-pink); }
+
+        .btn-ok { width: 100%; padding: 12px; background: var(--main-blue); color: white; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-cancel { width: 100%; background: none; border: none; color: #94a3b8; margin-top: 10px; cursor: pointer; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2 style="margin:0;">🥤 我超愛喝手搖</h2>
+    <p style="font-size:12px; color:#64748b; margin:5px 0;">2026 年度飲品大數據戰報</p>
+</div>
+
+<div class="stats-container">
+    <div class="stat-card yellow"><span class="stat-label">🏆 冠軍店家</span><div id="v-shop" class="stat-value">-</div></div>
+    <div class="stat-card yellow"><span class="stat-label">💎 年度真愛</span><div id="v-drink" class="stat-value">-</div></div>
+    <div class="stat-card"><span class="stat-label">📅 年度杯數</span><div id="v-count" class="stat-value">0</div></div>
+    <div class="stat-card"><span class="stat-label">💰 年度總支出</span><div id="v-cost" class="stat-value">$0</div></div>
+    <div class="stat-card"><span class="stat-label">⚖️ 平均單價</span><div id="v-avg" class="stat-value">0</div></div>
+</div>
+
+<div id="calendar-area" class="calendar-grid"></div>
+
+<div id="modal-box" class="modal">
+    <div class="modal-box">
+        <h3 id="date-title" style="text-align:center; margin-top:0;"></h3>
+        <form id="form-data">
+            <div class="drink-item">
+                <div class="item-head">第一杯 <input type="number" id="p1" placeholder="$" style="width:60px; margin:0;"></div>
+                <input type="text" id="s1" placeholder="店家">
+                <input type="text" id="n1" placeholder="品項">
+                <div class="box-grid ice-grp" id="i1-grid"></div>
+                <div class="box-grid sugar-grp" id="u1-grid"></div>
+            </div>
+            <div class="drink-item">
+                <div class="item-head">第二杯 <input type="number" id="p2" placeholder="$" style="width:60px; margin:0;"></div>
+                <input type="text" id="s2" placeholder="店家">
+                <input type="text" id="n2" placeholder="品項">
+                <div class="box-grid ice-grp" id="i2-grid"></div>
+                <div class="box-grid sugar-grp" id="u2-grid"></div>
+            </div>
+            <button type="submit" class="btn-ok">儲存紀錄</button>
+            <button type="button" class="btn-cancel" onclick="document.getElementById('modal-box').style.display='none'">取消</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    const DB_KEY = 'DRINK_FINAL_0103';
+    let raw = localStorage.getItem(DB_KEY);
+    let db = raw ? JSON.parse(raw) : {};
+    let curId = "";
+
+    const ICES = ["正常", "少冰", "微冰", "去冰", "常溫", "熱"];
+    const SUGS = ["全糖", "少糖", "半糖", "微糖", "一分糖", "無糖"];
+
+    // 1. 先畫出日曆（最優先，確保日期出現）
+    function buildCalendar() {
+        const area = document.getElementById('calendar-area');
+        let html = "";
+        const wks = ['日','一','二','三','四','五','六'];
+        for(let m=0; m<12; m++) {
+            html += `<div class="month"><div class="m-name">2026 / ${m+1}月</div><div class="days">`;
+            wks.forEach(w => html += `<div class="w-day">${w}</div>`);
+            let first = new Date(2026, m, 1).getDay();
+            let total = new Date(2026, m+1, 0).getDate();
+            for(let i=0; i<first; i++) html += `<div></div>`;
+            for(let d=1; d<=total; d++) {
+                let id = `2026-${m+1}-${d}`;
+                let has = db[id] ? 'has-data' : '';
+                html += `<div class="day ${has}" onclick="openEdit('${id}')">${d}</div>`;
+            }
+            html += `</div></div>`;
+        }
+        area.innerHTML = html;
+        safeUpdateStats(); // 日曆畫完再算統計
+    }
+
+    // 2. 安全更新統計（防呆保護）
+    function safeUpdateStats() {
+        try {
+            let shops = {}, drinks = {}, count = 0, cost = 0;
+            Object.values(db).forEach(d => {
+                if(d.s1 || d.n1) { count++; cost += Number(d.p1||0); if(d.s1) shops[d.s1] = (shops[d.s1]||0)+1; if(d.n1) drinks[d.n1] = (drinks[d.n1]||0)+1; }
+                if(d.s2 || d.n2) { count++; cost += Number(d.p2||0); if(d.s2) shops[d.s2] = (shops[d.s2]||0)+1; if(d.n2) drinks[d.n2] = (drinks[d.n2]||0)+1; }
+            });
+            const top = (obj) => Object.entries(obj).sort((a,b)=>b[1]-a[1])[0]?.[0] || "-";
+            document.getElementById('v-shop').innerText = top(shops);
+            document.getElementById('v-drink').innerText = top(drinks);
+            document.getElementById('v-count').innerText = count + " 杯";
+            document.getElementById('v-cost').innerText = "$" + cost;
+            document.getElementById('v-avg').innerText = count > 0 ? (cost/count).toFixed(1) : "0";
+        } catch(e) { console.error("統計出錯，但不影響顯示", e); }
+    }
+
+    // 3. 彈窗編輯邏輯
+    function openEdit(id) {
+        curId = id;
+        document.getElementById('date-title').innerText = id;
+        document.getElementById('form-data').reset();
+        if(db[id]) {
+            let o = db[id];
+            ['s1','n1','p1','s2','n2','p2'].forEach(k => document.getElementById(k).value = o[k]||"");
+            ['i1','u1','i2','u2'].forEach(g => {
+                let r = document.getElementsByName(g);
+                for(let opt of r) if(opt.value === o[g]) opt.checked = true;
+            });
+        }
+        document.getElementById('modal-box').style.display = 'flex';
+    }
+
+    document.getElementById('form-data').onsubmit = (e) => {
+        e.preventDefault();
+        const getB = (n) => { let r = document.querySelector(`input[name="${n}"]:checked`); return r ? r.value : ""; };
+        db[curId] = {
+            s1: document.getElementById('s1').value, n1: document.getElementById('n1').value, p1: document.getElementById('p1').value,
+            i1: getB('i1'), u1: getB('u1'),
+            s2: document.getElementById('s2').value, n2: document.getElementById('n2').value, p2: document.getElementById('p2').value,
+            i2: getB('i2'), u2: getB('u2')
+        };
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        document.getElementById('modal-box').style.display = 'none';
+        buildCalendar();
+    };
+
+    // 初始化方塊 HTML
+    [1,2].forEach(n => {
+        document.getElementById(`i${n}-grid`).innerHTML = ICES.map(v => `<label class="box-opt"><input type="radio" name="i${n}" value="${v}"><span>${v}</span></label>`).join('');
+        document.getElementById(`u${n}-grid`).innerHTML = SUGS.map(v => `<label class="box-opt"><input type="radio" name="u${n}" value="${v}"><span>${v}</span></label>`).join('');
+    });
+
+    buildCalendar();
+</script>
+</body>
+</html>
